@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="../icons/icon48.png" alt="">
+    <div>
+      <h1>AdRaid</h1>
+      <small>مبيد الإعلانات</small>
+    </div>
+    <label class="switch big" title="تشغيل/إيقاف">
+      <input type="checkbox" id="enabled"><span></span>
+    </label>
+  </header>
+
+  <section class="site">
+    <div class="host" id="host">—</div>
+    <div class="row">
+      <span>شغّال على الموقع ده</span>
+      <label class="switch"><input type="checkbox" id="siteOn"><span></span></label>
+    </div>
+    <div class="row">
+      <span>وضع الإبادة الشاملة<br><small>شغّال على كل المواقع. اقفله هنا بس لو الموقع ده باظ</small></span>
+      <label class="switch"><input type="checkbox" id="strict"><span></span></label>
+    </div>
+    <p class="hint" id="reload" hidden>اعمل Refresh للصفحة عشان التغيير يشتغل <button id="reloadBtn">Refresh</button></p>
+  </section>
+
+  <section class="stats">
+    <div><b id="page">0</b><span>طلبات إعلانات اتمنعت هنا</span></div>
+    <div><b id="popups">0</b><span>نوافذ منبثقة اتقتلت</span></div>
+    <div><b id="walls">0</b><span>رسائل "اقفل مانع الإعلانات"</span></div>
+  </section>
+
+  <footer>
+    <button id="update">تحديث قائمة الإعلانات</button>
+    <small id="listInfo"></small>
+  </footer>
+<script src="popup.js"></script>
+</body>
+</html>

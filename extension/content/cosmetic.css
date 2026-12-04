@@ -1,0 +1,38 @@
+/* AdRaid cosmetic filter: hides ad slots left empty after network blocking.
+   Deliberately avoids generic bait names (.adsbox, .ad-banner, #ads) that
+   anti-adblock scripts use to detect hiding. */
+ins.adsbygoogle,
+[id^="div-gpt-ad"],
+[id^="google_ads_iframe"],
+[id^="google_ads_frame"],
+iframe[id^="aswift_"],
+iframe[src*="doubleclick.net"],
+iframe[src*="googlesyndication.com"],
+iframe[src*="amazon-adsystem.com"],
+iframe[src*="exoclick.com"],
+iframe[src*="juicyads.com"],
+iframe[src*="adsterra"],
+iframe[src*="hilltopads"],
+iframe[src*="/res/noop.html"],
+div[id^="taboola-"],
+.trc_rbox_container,
+.OUTBRAIN,
+div[data-widget-id][data-src*="outbrain"],
+[data-ad-slot],
+[data-google-query-id],
+amp-ad,
+amp-embed[type="taboola"],
+a[href*="1xbet"] > img,
+a[href*="melbet"] > img,
+a[href*="linebet"] > img,
+a[href*="mostbet"] > img,
+a[href*="betwinner"] > img,
+a[href*="popads.net"],
+a[href*="propellerads.com"],
+div[id^="mgid_"],
+div[id^="ScriptRoot"],
+div[class^="mgbox"],
+.adsbyvli,
+#onesignal-slidedown-container {
+  display: none !important;
+}
