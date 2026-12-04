@@ -31,6 +31,7 @@ const TRUSTED_POPUPS = [
 ];
 
 let adHosts = new Set();
+let adPatterns = [];
 const lastClick = new Map(); // tabId -> {href, t}
 const watched = new Map(); // new tab id -> {sourceTabId, t}
 
@@ -55,6 +56,7 @@ function hostMatches(host, list) {
   return false;
 }
 function isAdHost(host) {
+  if (adPatterns.some((re) => re.test(host))) return true;
   const parts = host.split('.');
   for (let i = 0; i < parts.length - 1; i++) if (adHosts.has(parts.slice(i).join('.'))) return true;
   return false;
@@ -72,6 +74,7 @@ async function loadAdHosts() {
   const builtIn = await (await fetch(chrome.runtime.getURL('rules/domains.json'))).json();
   const { remoteDomains = [] } = await chrome.storage.local.get('remoteDomains');
   adHosts = new Set([...builtIn, ...remoteDomains]);
+  adPatterns = (await (await fetch(chrome.runtime.getURL('rules/patterns.json'))).json()).map((p) => new RegExp(p));
 }
 
 function makeRules(domains, firstId) {

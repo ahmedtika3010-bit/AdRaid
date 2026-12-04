@@ -1,0 +1,23 @@
+# AdRaid pattern list: for ad/betting brands that rotate through endless
+# numbered domains (1xlite-11151.pro, agl006.host, melbet-eg12.com...).
+# Each line is a regex for the DOMAIN LABEL (the name before the TLD).
+# It matches that domain and all its subdomains, e.g. "melbet[a-z0-9-]*"
+# blocks melbet.com, melbet-eg12.org, www.melbet7.pro
+# Syntax must work in JS, Java and RE2 (Chrome): no lookarounds, no backrefs.
+
+# --- 1xBet family and clones ---
+1x(bet|lite|slots?|stavka|games?|casino|cash|bit|bonus|win|partners)[a-z0-9-]*
+melbet[a-z0-9-]*
+linebet[a-z0-9-]*
+betwinner[a-z0-9-]*
+mostbet[a-z0-9-]*
+22bet[a-z0-9-]*
+helabet[a-z0-9-]*
+888starz[a-z0-9-]*
+megapari[a-z0-9-]*
+paripesa[a-z0-9-]*
+betandyou[a-z0-9-]*
+1win([0-9-][a-z0-9-]*|bet[a-z0-9-]*)?
+
+# --- AdAngle ad network (cimanow banners/pop-ups): agl006.host, agl111.pro ---
+agl[0-9]{3,}

@@ -24,13 +24,30 @@ function readDomains() {
   return [...set].sort();
 }
 
+// Label patterns for brands that rotate numbered domains (shared/ad-patterns.txt).
+function readPatterns() {
+  const txt = fs.readFileSync(path.join(ROOT, 'shared', 'ad-patterns.txt'), 'utf8');
+  const out = [];
+  for (let line of txt.split(/\r?\n/)) {
+    line = line.replace(/#.*/, '').trim().toLowerCase();
+    if (!line) continue;
+    new RegExp(line); // throws on a typo
+    out.push(line);
+  }
+  return out;
+}
+// A label pattern as a full-host regex: the label, then the TLD (or a 2-part one like com.eg).
+const hostRegex = (p) => `(^|\\.)(${p})\\.[a-z]{2,}(\\.[a-z]{2})?$`;
+// ...and as a URL regex for declarativeNetRequest (RE2).
+const urlRegex = (p) => `^[a-z]+://([^/?#:@]*\\.)?(${p})\\.[a-z]{2,}(\\.[a-z]{2})?([:/?#]|$)`;
+
 // The same set of rules is reused for the remote list (see background.js).
-function makeRules(domains, firstId) {
+function makeRules(domains, firstId, condition = { requestDomains: domains }) {
   const r = (id, types, action) => ({
     id: firstId + id,
     priority: 1,
     action,
-    condition: { requestDomains: domains, resourceTypes: types },
+    condition: { ...condition, resourceTypes: types },
   });
   const redirect = (p) => ({ type: 'redirect', redirect: { extensionPath: p } });
   return [
@@ -125,9 +142,14 @@ function drawIcon(size) {
 
 // ---------- main ----------
 const domains = readDomains();
+const patterns = readPatterns();
+const rules = makeRules(domains, 1);
+patterns.forEach((p, i) =>
+  rules.push(...makeRules(null, 1000 + i * 10, { regexFilter: urlRegex(p), isUrlFilterCaseSensitive: false })));
 fs.mkdirSync(path.join(EXT, 'rules'), { recursive: true });
-fs.writeFileSync(path.join(EXT, 'rules', 'core.json'), JSON.stringify(makeRules(domains, 1), null, 1));
+fs.writeFileSync(path.join(EXT, 'rules', 'core.json'), JSON.stringify(rules, null, 1));
 fs.writeFileSync(path.join(EXT, 'rules', 'domains.json'), JSON.stringify(domains));
+fs.writeFileSync(path.join(EXT, 'rules', 'patterns.json'), JSON.stringify(patterns.map(hostRegex)));
 
 // Stand-in for blocked scripts/fetches. Detectors (e.g. cimanow's) download
 // gpt.js and call anything under 50 KB "blocked", so the stand-in is a
@@ -140,6 +162,7 @@ for (const s of [16, 32, 48, 128]) fs.writeFileSync(path.join(EXT, 'icons', `ico
 
 fs.mkdirSync(ANDROID_ASSETS, { recursive: true });
 fs.writeFileSync(path.join(ANDROID_ASSETS, 'ad-domains.txt'), domains.join('\n') + '\n');
+fs.writeFileSync(path.join(ANDROID_ASSETS, 'ad-patterns.txt'), patterns.map(hostRegex).join('\n') + '\n');
 const androidRes = path.join(ROOT, 'android', 'app', 'res');
 for (const [dir, s] of [['mipmap-mdpi', 48], ['mipmap-hdpi', 72], ['mipmap-xhdpi', 96], ['mipmap-xxhdpi', 144], ['mipmap-xxxhdpi', 192]]) {
   fs.mkdirSync(path.join(androidRes, dir), { recursive: true });
@@ -148,4 +171,4 @@ for (const [dir, s] of [['mipmap-mdpi', 48], ['mipmap-hdpi', 72], ['mipmap-xhdpi
 fs.mkdirSync(path.join(ROOT, 'docs'), { recursive: true });
 fs.writeFileSync(path.join(ROOT, 'docs', 'icon.png'), drawIcon(256));
 
-console.log(`AdRaid build: ${domains.length} domains -> rules, icons, android assets`);
+console.log(`AdRaid build: ${domains.length} domains + ${patterns.length} patterns -> rules, icons, android assets`);

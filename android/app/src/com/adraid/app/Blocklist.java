@@ -16,6 +16,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** Ad/tracker domain set: built-in list (assets) + downloaded hosts file. */
 final class Blocklist {
@@ -24,6 +25,8 @@ final class Blocklist {
     private static final String HOSTS_FILE = "hosts.txt";
 
     private static volatile Set<String> domains = Collections.emptySet();
+    /** Host regexes for brands that rotate numbered domains (1xlite-11151.pro, agl006.host...). */
+    private static volatile Pattern patterns;
 
     private Blocklist() {}
 
@@ -45,6 +48,21 @@ final class Blocklist {
             } catch (IOException ignored) {}
         }
         domains = set;
+        StringBuilder re = new StringBuilder();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open("ad-patterns.txt"), "UTF-8"))) {
+            String line;
+            while ((line = r.readLine()) != null) {
+                line = line.trim();
+                if (line.isEmpty() || line.startsWith("#")) continue;
+                if (re.length() > 0) re.append('|');
+                re.append("(?:").append(line).append(')');
+            }
+        } catch (IOException ignored) {}
+        try {
+            patterns = re.length() > 0 ? Pattern.compile(re.toString()) : null;
+        } catch (RuntimeException e) {
+            patterns = null;
+        }
     }
 
     private static void read(BufferedReader r, Set<String> out) throws IOException {
@@ -66,9 +84,11 @@ final class Blocklist {
     /** True if the name or any parent domain is listed. */
     static boolean isBlocked(String name) {
         Set<String> s = domains;
-        if (name == null || s.isEmpty()) return false;
+        if (name == null) return false;
         String n = name.toLowerCase(Locale.ROOT);
         if (n.endsWith(".")) n = n.substring(0, n.length() - 1);
+        Pattern p = patterns;
+        if (p != null && p.matcher(n).find()) return true;
         while (true) {
             if (s.contains(n)) return true;
             int dot = n.indexOf('.');

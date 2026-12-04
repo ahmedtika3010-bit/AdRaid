@@ -64,6 +64,7 @@ contextweb.com
 crazyegg.com
 criteo.com
 criteo.net
+devisaltrain.com
 dolohen.com
 doubleclick.net
 doubleverify.com
@@ -84,6 +85,7 @@ galaksion.com
 googleadservices.com
 googlesyndication.com
 googletagservices.com
+grauglak.com
 helabet.com
 highperformancecpm.com
 highperformancecpmgate.com
@@ -101,6 +103,7 @@ kochava.com
 lijit.com
 linebet.com
 lockerdome.com
+loijtoottuleringv.info
 mc.yandex.ru
 media.net
 megapari.com
@@ -178,12 +181,15 @@ twinrdsrv.com
 undertone.com
 unityads.unity3d.com
 vidoomy.com
+viibjzia.com
 vungle.com
+xbeat.space
 yandexadexchange.net
 yieldlab.net
 yieldlove.com
 yieldmo.com
 yllix.com
+zarebasdezaley.com
 zedo.com
 zergnet.com
 zeropark.com

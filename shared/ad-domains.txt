@@ -188,6 +188,14 @@ helabet.com
 affpartners.com
 1xbet-affiliates.com
 
+# --- Pop-up / redirect hosts seen on cimanow (2026-12) ---
+xbeat.space
+zarebasdezaley.com
+viibjzia.com
+devisaltrain.com
+loijtoottuleringv.info
+grauglak.com
+
 # --- Trackers / analytics junk often bundled with ad scripts ---
 hotjar.com
 mouseflow.com
