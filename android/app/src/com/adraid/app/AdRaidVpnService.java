@@ -46,7 +46,17 @@ public class AdRaidVpnService extends VpnService implements Runnable {
     static volatile String lastError;
     static final AtomicInteger queries = new AtomicInteger();
     static final AtomicInteger blocked = new AtomicInteger();
-    static final LinkedList<String> recent = new LinkedList<>();
+    /** One line of the request log the app shows (newest first, one per domain). */
+    static final class Entry {
+        final String name;
+        boolean blocked;
+        int hits;
+        long time;
+        Entry(String name) { this.name = name; }
+    }
+    static final LinkedList<Entry> log = new LinkedList<>();
+    static volatile int logVersion;
+    private static final int LOG_MAX = 200;
 
     private ParcelFileDescriptor tun;
     private FileOutputStream out;
@@ -73,7 +83,7 @@ public class AdRaidVpnService extends VpnService implements Runnable {
         goForeground();
         new Thread(() -> {
             Blocklist.load(this);
-            if (!Blocklist.hasDownloadedList(this)) {
+            if (Blocklist.isStale(this)) {
                 try { Blocklist.download(this); } catch (IOException e) { Log.w(TAG, "list download failed", e); }
             }
         }, "AdRaid-list").start();
@@ -186,13 +196,10 @@ public class AdRaidVpnService extends VpnService implements Runnable {
         final byte[] query = Arrays.copyOfRange(p, ihl + 8, p.length);
         Dns.Question q = Dns.parse(query);
         queries.incrementAndGet();
-        if (q != null && Blocklist.isBlocked(q.name)) {
+        boolean isBlocked = q != null && Blocklist.isBlocked(q.name);
+        if (q != null && !q.name.isEmpty()) record(q.name.toLowerCase(java.util.Locale.ROOT), isBlocked);
+        if (isBlocked) {
             blocked.incrementAndGet();
-            synchronized (recent) {
-                recent.remove(q.name);
-                recent.addFirst(q.name);
-                while (recent.size() > 40) recent.removeLast();
-            }
             write(Dns.ipv4Udp(Dns.blockedAnswer(query, q), DNS_IP, 53, clientIp, clientPort));
             return;
         }
@@ -201,6 +208,23 @@ public class AdRaidVpnService extends VpnService implements Runnable {
         try {
             ex.execute(() -> forward(query, clientIp, clientPort));
         } catch (Exception ignored) {}
+    }
+
+    private static void record(String name, boolean isBlocked) {
+        synchronized (log) {
+            Entry e = null;
+            for (java.util.Iterator<Entry> it = log.iterator(); it.hasNext(); ) {
+                Entry x = it.next();
+                if (x.name.equals(name)) { e = x; it.remove(); break; }
+            }
+            if (e == null) e = new Entry(name);
+            e.blocked = isBlocked;
+            e.hits++;
+            e.time = System.currentTimeMillis();
+            log.addFirst(e);
+            while (log.size() > LOG_MAX) log.removeLast();
+            logVersion++;
+        }
     }
 
     private void forward(byte[] query, byte[] clientIp, int clientPort) {

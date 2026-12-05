@@ -1,6 +1,9 @@
 package com.adraid.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -27,8 +30,11 @@ public class MainActivity extends Activity {
     private static final int REQ_VPN = 1;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private TextView status, stats, recent, listInfo, warning;
-    private Button toggle, update;
+    private TextView status, stats, listInfo, warning, logEmpty;
+    private LinearLayout logList;
+    private Button toggle, update, filterBtn;
+    private boolean onlyBlocked;
+    private int shownLogVersion = -1;
 
     private final Runnable tick = new Runnable() {
         @Override public void run() { refresh(); handler.postDelayed(this, 1000); }
@@ -120,14 +126,39 @@ public class MainActivity extends Activity {
         listInfo = text("", 12, MUTED);
         root.addView(listInfo, fullWidth(16));
 
-        TextView recentTitle = text("آخر إعلانات اتقتلت:", 14, LIME);
-        recentTitle.setGravity(Gravity.START);
-        root.addView(recentTitle, fullWidth(4));
-        recent = text("", 13, MUTED);
-        recent.setGravity(Gravity.START);
-        recent.setTextDirection(View.TEXT_DIRECTION_LTR);
-        recent.setTypeface(Typeface.MONOSPACE);
-        root.addView(recent, fullWidth(0));
+        TextView logTitle = text("سجل الطلبات", 17, LIME);
+        logTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        logTitle.setGravity(Gravity.START);
+        root.addView(logTitle, fullWidth(4));
+        TextView hint = text("تطبيق بيجيب إعلانات؟ افتحه شوية وارجع هنا. الدومينات اللي فوق خالص هي اللي سأل عليها دلوقتي. "
+                + "دوس على أي دومين عشان تحجبه، أو تسمح بيه لو حاجة باظت.\n✕ = اتحجب   ✓ = عدّى", 13, MUTED);
+        hint.setGravity(Gravity.START);
+        root.addView(hint, fullWidth(8));
+
+        LinearLayout tools = new LinearLayout(this);
+        tools.setOrientation(LinearLayout.HORIZONTAL);
+        filterBtn = button("");
+        filterBtn.setOnClickListener(v -> { onlyBlocked = !onlyBlocked; shownLogVersion = -1; refresh(); });
+        Button share = button("ابعت السجل");
+        share.setOnClickListener(v -> shareLog());
+        Button clear = button("امسح السجل");
+        clear.setOnClickListener(v -> {
+            synchronized (AdRaidVpnService.log) { AdRaidVpnService.log.clear(); AdRaidVpnService.logVersion++; }
+            refresh();
+        });
+        for (Button b : new Button[]{filterBtn, share, clear}) {
+            b.setTextSize(13);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+            lp.setMarginEnd(dp(6));
+            tools.addView(b, lp);
+        }
+        root.addView(tools, fullWidth(8));
+
+        logEmpty = text("لسه مفيش طلبات. شغّل AdRaid وافتح أي تطبيق.", 13, MUTED);
+        root.addView(logEmpty, fullWidth(0));
+        logList = new LinearLayout(this);
+        logList.setOrientation(LinearLayout.VERTICAL);
+        root.addView(logList, fullWidth(0));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(BG);
@@ -225,11 +256,88 @@ public class MainActivity extends Activity {
                 : "القائمة الكاملة لسه متحمّلتش (هتتحمل أول ما تشغّل)";
         listInfo.setText("في القائمة " + Blocklist.size() + " دومين إعلانات — " + when);
 
-        StringBuilder sb = new StringBuilder();
-        synchronized (AdRaidVpnService.recent) {
-            for (String d : AdRaidVpnService.recent) sb.append("✕ ").append(d).append('\n');
+        String mine = Blocklist.userBlockCount() + Blocklist.userAllowCount() > 0
+                ? "\nحجبت بإيدك " + Blocklist.userBlockCount() + "، وسمحت بـ " + Blocklist.userAllowCount() : "";
+        listInfo.setText(listInfo.getText() + mine);
+        filterBtn.setText(onlyBlocked ? "اعرض الكل" : "المحجوب بس");
+        renderLog();
+    }
+
+    private void renderLog() {
+        if (shownLogVersion == AdRaidVpnService.logVersion) return;
+        shownLogVersion = AdRaidVpnService.logVersion;
+        logList.removeAllViews();
+        int shown = 0;
+        synchronized (AdRaidVpnService.log) {
+            for (AdRaidVpnService.Entry e : AdRaidVpnService.log) {
+                if (onlyBlocked && !e.blocked) continue;
+                logList.addView(logRow(e.name, e.blocked, e.hits), fullWidth(4));
+                if (++shown >= 120) break;
+            }
         }
-        recent.setText(sb.length() == 0 ? "لسه مفيش" : sb.toString());
+        logEmpty.setVisibility(shown == 0 ? View.VISIBLE : View.GONE);
+    }
+
+    private TextView logRow(String name, boolean isBlocked, int hits) {
+        TextView t = text((isBlocked ? "✕  " : "✓  ") + name + (hits > 1 ? "   ×" + hits : ""), 14,
+                isBlocked ? Color.rgb(255, 120, 110) : Color.WHITE);
+        t.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        t.setTextDirection(View.TEXT_DIRECTION_LTR);
+        t.setTypeface(Typeface.MONOSPACE);
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        t.setBackground(round(CARD, 10));
+        t.setPadding(dp(12), dp(10), dp(12), dp(10));
+        t.setOnClickListener(v -> onLogTap(name));
+        return t;
+    }
+
+    private void onLogTap(String name) {
+        final boolean isBlocked = Blocklist.isBlocked(name);
+        final String root = Blocklist.rootOf(name);
+        final java.util.List<String> labels = new java.util.ArrayList<>();
+        final java.util.List<Runnable> actions = new java.util.ArrayList<>();
+        if (isBlocked) {
+            labels.add("✓ اسمح بـ " + name + " (لو حاجة باظت)");
+            actions.add(() -> { Blocklist.userAllow(this, name); afterChange("اتسمح بيه ✓"); });
+        } else {
+            labels.add("✕ احجب " + name);
+            actions.add(() -> { Blocklist.userBlock(this, name); afterChange("اتحجب ✓"); });
+            if (!root.equals(name)) {
+                labels.add("✕ احجب الدومين كله: " + root);
+                actions.add(() -> { Blocklist.userBlock(this, root); afterChange("اتحجب ✓"); });
+            }
+        }
+        labels.add("انسخ الاسم");
+        actions.add(() -> {
+            ClipboardManager cm = getSystemService(ClipboardManager.class);
+            cm.setPrimaryClip(ClipData.newPlainText("domain", name));
+            Toast.makeText(this, "اتنسخ", Toast.LENGTH_SHORT).show();
+        });
+        new AlertDialog.Builder(this)
+                .setTitle(name)
+                .setItems(labels.toArray(new String[0]), (d, which) -> actions.get(which).run())
+                .setNegativeButton("إلغاء", null)
+                .show();
+    }
+
+    private void afterChange(String msg) {
+        synchronized (AdRaidVpnService.log) {
+            for (AdRaidVpnService.Entry e : AdRaidVpnService.log) e.blocked = Blocklist.isBlocked(e.name);
+            AdRaidVpnService.logVersion++;
+        }
+        refresh();
+        Toast.makeText(this, msg + "\nاقفل التطبيق التاني خالص وافتحه، عشان ينسى العنوان القديم.", Toast.LENGTH_LONG).show();
+    }
+
+    private void shareLog() {
+        StringBuilder sb = new StringBuilder("AdRaid log\n");
+        synchronized (AdRaidVpnService.log) {
+            for (AdRaidVpnService.Entry e : AdRaidVpnService.log)
+                sb.append(e.blocked ? "x " : "ok ").append(e.name).append(e.hits > 1 ? " x" + e.hits : "").append('\n');
+        }
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, sb.toString());
+        startActivity(Intent.createChooser(send, "ابعت السجل"));
     }
 
     @Override protected void onResume() { super.onResume(); handler.post(tick); }

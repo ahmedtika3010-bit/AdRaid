@@ -28,7 +28,7 @@ Write-Host '3/7 link resources'
 Run "$bt\aapt2.exe" @('link', '-o', "$build\base.apk", '-I', $androidJar,
   '--manifest', "$app\AndroidManifest.xml", '-A', "$app\assets", '--java', "$build\gen",
   '--min-sdk-version', '24', '--target-sdk-version', '35',
-  '--version-code', '3', '--version-name', '1.2', "$build\res.zip")
+  '--version-code', '4', '--version-name', '1.3', "$build\res.zip")
 
 Write-Host '4/7 javac'
 $sources = @(Get-ChildItem -Recurse "$app\src", "$build\gen" -Filter *.java | ForEach-Object FullName)
